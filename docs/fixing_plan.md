@@ -13,9 +13,9 @@
 |---|---|---|
 | Phase 1 | Credential Storage Migration | ✅ **COMPLETED** |
 | Phase 2 | Backend & API Security | ✅ **COMPLETED** |
-| Phase 3 | Code Quality & Refactoring | 🟡 In Progress |
+| Phase 3 | Code Quality & Refactoring | ✅ **COMPLETED** |
 | Phase 4 | Asset Optimization & Performance | ✅ **COMPLETED** |
-| Phase 5 | Unit & Integration Testing | 🟡 In Progress |
+| Phase 5 | Unit & Integration Testing | ✅ **COMPLETED** |
 | Phase 6 | Documentation & CI/CD | ✅ **COMPLETED** |
 
 ---
@@ -58,7 +58,7 @@
 - [x] **CQ-02-A** Remove or archive `lib/backup.dart` (58KB dead file) — *Archived to `_archive/backup.dart`*
 - [x] **CQ-05-A** Deduplicate Azure Key Vault credential retrieval between `server.js` and `routes/db.js` into `routes/utils/keyVault.js`
 - [x] **CQ-04-A** Migrate manual escalations from flat file (`manual_escalations.json`) to the SQL Server (TMS) database with offline fallback resiliency
-- [ ] **CQ-03-A** Introduce Riverpod for centralized state management (replacing scattered `setState` + `Timer.periodic`)
+- [x] **CQ-03-A** Introduce Riverpod for centralized state management (replacing scattered `setState` + `Timer.periodic`) — *Added `lib/state/app_providers.dart`, centralized timers, and added unit tests*
 
 ---
 

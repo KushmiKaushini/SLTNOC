@@ -1,8 +1,5 @@
-// escalations_page.dart
-
-import 'dart:async';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:sltnoc/app_config.dart';
 import 'package:sltnoc/settings_button.dart';
 import 'package:sltnoc/escalations/FAULTS/faults.dart';
@@ -10,10 +7,10 @@ import 'package:sltnoc/escalations/Planned Events/planned_events.dart';
 import 'package:sltnoc/escalations/Problems/problems.dart';
 import 'package:sltnoc/escalations/Common Issues/common_issues.dart';
 import 'package:sltnoc/escalations/manual_escalation_service.dart';
-import 'package:sltnoc/escalations/fault_count_service.dart';
+import 'package:sltnoc/state/app_providers.dart';
 import 'package:sltnoc/widgets/my_card.dart';
 
-class EscalationsPage extends StatefulWidget {
+class EscalationsPage extends ConsumerWidget {
   final String title;
   final String subtitle;
   final String newSubtitle;
@@ -26,50 +23,12 @@ class EscalationsPage extends StatefulWidget {
   }) : super(key: key);
 
   @override
-  State<EscalationsPage> createState() => _EscalationsPageState();
-}
-
-class _EscalationsPageState extends State<EscalationsPage> {
-  int _faultCount = 0;
-  late Future<int> _faultCountFuture;
-  late Timer _refreshTimer;
-
-  @override
-  void initState() {
-    super.initState();
-    _faultCountFuture = FaultCountService.fetchFaultCount();
-    // Refresh fault count every 30 seconds
-    _refreshTimer = Timer.periodic(const Duration(seconds: 30), (_) {
-      _updateFaultCount();
-    });
-  }
-
-  @override
-  void dispose() {
-    _refreshTimer.cancel();
-    super.dispose();
-  }
-
-  Future<void> _updateFaultCount() async {
-    try {
-      final count = await FaultCountService.fetchFaultCount();
-      if (mounted) {
-        setState(() {
-          _faultCount = count;
-        });
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('Error updating fault count: $e');
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final faultState = ref.watch(faultCountProvider);
+    final faultCount = faultState.count;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.title, style: AppConfig.appBarTextStyle),
+        title: Text(title, style: AppConfig.appBarTextStyle),
         centerTitle: true,
         backgroundColor: AppConfig.appBarBG,
         toolbarHeight: AppConfig.toolbarHeight,
@@ -112,30 +71,22 @@ class _EscalationsPageState extends State<EscalationsPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      FutureBuilder<int>(
-                        future: _faultCountFuture,
-                        builder: (context, snapshot) {
-                          if (snapshot.hasData && !snapshot.hasError) {
-                            _faultCount = snapshot.data ?? 0;
-                          }
-                          return MyCard.list(
-                            title: 'FAULTS',
-                            subtitle: 'Fault Escalation',
-                            newSubtitle: 'Source: SLT NOC',
-                            borderColor: Color(0xFF0056A2),
-                            badgeCount: _faultCount,
-                            onTap: () {
-                              Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                      builder: (context) => const faultsPage(
-                                            title: 'FAULTS',
-                                          ))).then((_) {
-                                // Refresh fault count when returning from faults page
-                                _updateFaultCount();
-                              });
-                            },
-                          );
+                      MyCard.list(
+                        title: 'FAULTS',
+                        subtitle: 'Fault Escalation',
+                        newSubtitle: 'Source: SLT NOC',
+                        borderColor: const Color(0xFF0056A2),
+                        badgeCount: faultCount,
+                        onTap: () {
+                          Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (context) => const faultsPage(
+                                        title: 'FAULTS',
+                                      ))).then((_) {
+                            // Refresh fault count when returning from faults page
+                            ref.read(faultCountProvider.notifier).refresh();
+                          });
                         },
                       ),
                       MyCard.list(

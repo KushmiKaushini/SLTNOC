@@ -3,14 +3,15 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:sltnoc/secure_storage_service.dart';
+import 'package:sltnoc/state/app_providers.dart';
 import 'login_page.dart';
 import 'home_page.dart';
 import 'service/notification_service.dart';
 import 'draggable_chat_button.dart';
 import 'shared_state.dart';
-import 'package:sltnoc/escalations/manual_escalation_queue.dart';
 
 const String loginPageRoute = '/login';
 
@@ -22,10 +23,14 @@ Future<void> main() async {
 
   await NotificationService.initialize();
 
-  runApp(const MyApp());
+  runApp(
+    const ProviderScope(
+      child: MyApp(),
+    ),
+  );
 }
 
-class MyApp extends StatefulWidget {
+class MyApp extends ConsumerStatefulWidget {
   const MyApp({Key? key}) : super(key: key);
 
   // Global navigator key so the floating button can navigate from any context
@@ -37,64 +42,29 @@ class MyApp extends StatefulWidget {
       RouteObserver<ModalRoute<void>>();
 
   @override
-  State<MyApp> createState() => _MyAppState();
+  ConsumerState<MyApp> createState() => _MyAppState();
 }
 
-class _MyAppState extends State<MyApp> with WidgetsBindingObserver {
-  Timer? _queueProcessorTimer;
-
+class _MyAppState extends ConsumerState<MyApp> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
     _requestLocationPermission();
     WidgetsBinding.instance.addObserver(this);
-    _startQueueProcessorTimer();
-    // Process any queued escalations on app start
-    _processQueueOnResume();
+    // Queue processing is automatically managed by Riverpod escalationQueueProvider
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    _queueProcessorTimer?.cancel();
     super.dispose();
-  }
-
-  void _startQueueProcessorTimer() {
-    // Process queue every 30 seconds while app is active
-    _queueProcessorTimer ??= Timer.periodic(const Duration(seconds: 30), (timer) async {
-      try {
-        final int sent = await ManualEscalationQueue().processQueue();
-        if (kDebugMode && sent > 0) {
-          debugPrint('Processed $sent queued escalations');
-        }
-      } catch (e) {
-        if (kDebugMode) {
-          debugPrint('Error processing queue: $e');
-        }
-      }
-    });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
-      // App resumed, process queue immediately
-      _processQueueOnResume();
-    }
-    // Optionally, you could pause/resume timer based on state, but we keep timer running.
-  }
-
-  Future<void> _processQueueOnResume() async {
-    try {
-      final int sent = await ManualEscalationQueue().processQueue();
-      if (kDebugMode && sent > 0) {
-        debugPrint('Processed $sent queued escalations on resume');
-      }
-    } catch (e) {
-      if (kDebugMode) {
-        debugPrint('Error processing queue on resume: $e');
-      }
+      // App resumed, process queue immediately via Riverpod provider
+      ref.read(escalationQueueProvider.notifier).processQueue();
     }
   }
 

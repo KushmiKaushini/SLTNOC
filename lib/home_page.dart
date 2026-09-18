@@ -625,7 +625,6 @@
 
 
 import 'dart:async';
-import 'package:sltnoc/escalations/fault_count_service.dart';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -648,7 +647,6 @@ class MyHomePage extends StatefulWidget {
 }
 
 class _MyHomePageState extends State<MyHomePage> with TickerProviderStateMixin {
-  Timer? _faultTimer;
   late GoogleMapController _googleMapController;
   Map<String, bool> engNameList = {};
   Set<Marker> _markers = {};
@@ -674,20 +672,10 @@ class _MyHomePageState extends State<MyHomePage> with TickerProviderStateMixin {
     _requestLocationPermission();
     _loadMarkerIcons();
     fetchDataAndProcess();
-
-    _checkFaultsAutomatically();
-    _faultTimer = Timer.periodic(const Duration(minutes: 1), (timer) {
-      _checkFaultsAutomatically();
-    });
-  }
-
-  void _checkFaultsAutomatically() async {
-    await FaultCountService.fetchFaultCount();
   }
 
   @override
   void dispose() {
-    _faultTimer?.cancel(); // Add this line
     _tabController.dispose();
     super.dispose();
   }

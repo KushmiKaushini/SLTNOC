@@ -32,6 +32,12 @@ class ManualEscalationQueue {
     await storage.write(_queueKey, jsonString);
   }
 
+  /// Get the number of pending items in the queue.
+  Future<int> pendingCount() async {
+    final queue = await loadQueue();
+    return queue.length;
+  }
+
   /// Add an escalation to the queue.
   Future<void> addToQueue(ManualEscalation escalation) async {
     final List<ManualEscalation> current = await loadQueue();
