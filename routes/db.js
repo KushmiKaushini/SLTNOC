@@ -3,9 +3,19 @@
 // if the connection fails or if SQL Server is not running.
 
 require('dotenv').config();
+const fs = require('fs');
+const path = require('path');
 const mssql = require('mssql');
 const { mockFaults, mockEscalationsAuto } = require('./mockDbData');
 const { getSqlCredentials } = require('./utils/keyVault');
+
+let mockManualEscalations = [];
+try {
+  const dataPath = path.join(__dirname, '..', 'data', 'manual_escalations.json');
+  if (fs.existsSync(dataPath)) {
+    mockManualEscalations = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+  }
+} catch (_) {}
 
 let isConnected = false;
 let useMock = false;
@@ -241,7 +251,39 @@ function processMockQuery(queryStr, inputs = {}) {
 
   // 12. MANUAL_ESCALATIONS queries
   if (q.includes('MANUAL_ESCALATIONS')) {
-    return [];
+    if (q.includes('CREATE TABLE') || q.includes('INFORMATION_SCHEMA') || q.includes('sysobjects')) {
+      return [];
+    }
+    if (q.includes('COUNT(*)')) {
+      const activeCount = mockManualEscalations.filter(e => e.status !== 'CLOSED').length;
+      return [{ activeCount }];
+    }
+    if (q.includes('INSERT INTO')) {
+      const item = {
+        id: inputs.id,
+        escalationType: inputs.escalationType,
+        node: inputs.node,
+        platform: inputs.platform,
+        severity: inputs.severity,
+        tag: inputs.tag || '',
+        description: inputs.description,
+        startAt: inputs.startAt,
+        reportingBy: inputs.reportingBy,
+        responsibleOfficer: inputs.responsibleOfficer,
+        status: inputs.status || 'OPEN',
+        createdAt: inputs.createdAt,
+        updatedAt: inputs.updatedAt,
+      };
+      mockManualEscalations.unshift(item);
+      return [item];
+    }
+    if (q.includes('DELETE FROM')) {
+      const id = inputs.id;
+      const idx = mockManualEscalations.findIndex(e => e.id === id);
+      if (idx !== -1) mockManualEscalations.splice(idx, 1);
+      return [];
+    }
+    return mockManualEscalations.filter(e => e.status !== 'CLOSED');
   }
 
   // Default fallback
@@ -255,8 +297,12 @@ class MockRequest {
     this.inputs = {};
   }
 
-  input(name, type, value) {
-    this.inputs[name] = value;
+  input(name, typeOrValue, maybeValue) {
+    if (maybeValue === undefined) {
+      this.inputs[name] = typeOrValue;
+    } else {
+      this.inputs[name] = maybeValue;
+    }
     return this;
   }
 
